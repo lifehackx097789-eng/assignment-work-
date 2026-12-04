@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b36">
+<title>Assignment Work</title>
+<style>
+:root{--navy:#101b36;--gold:#f4bd4f;--bg:#f3f5f9;--ink:#172033;--muted:#68738a;--line:#e3e7ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:var(--ink)}
+header{background:var(--navy);color:white;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:20px;margin:0}header small{color:#d4d9e5}
+main{max-width:760px;margin:22px auto;padding:0 14px}.card{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;margin:14px 0;box-shadow:0 4px 14px #15213b0a}
+h2{font-size:18px;margin:0 0 14px}label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+input,textarea{width:100%;padding:12px;border:1px solid #cfd6e3;border-radius:10px;font:inherit;background:white}
+textarea{min-height:90px;resize:vertical}
+button{border:0;border-radius:10px;padding:12px 16px;background:var(--navy);color:white;font-weight:700;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#e9edf5;color:var(--navy)}button.danger{background:#a92e37}
+button:disabled{opacity:.5}.gold{color:var(--gold)}.muted{color:var(--muted);font-size:13px}
+.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:10px 0}.item h3{font-size:16px;margin:0 0 7px}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#fff2d3;color:#76500a;font-size:12px}
+#message{padding:10px;border-radius:9px;margin:10px 0;font-size:14px;display:none}#message.show{display:block;background:#fff2d3;color:#654800}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><div><h1>Assignment <span class="gold">Work</span></h1><small>Learn • Submit • Get reviewed</small></div><button id="logoutBtn" class="secondary hidden">Logout</button></header>
+<main>
+<div id="message"></div>
+<section id="authArea" class="card">
+<h2>Login / Create account</h2>
+<p class="muted">Username aur password se login karein. Naya user neeche account bana sakta hai.</p>
+<label>Username</label><input id="username" autocomplete="username" placeholder="e.g. ali123">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+<div class="row"><button id="loginBtn">Login</button><button id="registerBtn" class="secondary">Create account</button></div>
+<p class="muted">Admin username: <b>Xeflo</b>. Admin account pehle se Firebase Authentication mein banaya gaya hona chahiye.</p>
+</section>
+
+<section id="userArea" class="hidden">
+<div class="card"><h2 id="welcome">Welcome</h2><p class="muted">Available assignments yahan nazar aayengi.</p><div id="assignments"></div></div>
+<div class="card"><h2>My submissions</h2><div id="mySubmissions"></div></div>
+</section>
+
+<section id="adminArea" class="hidden">
+<div class="card"><h2>Admin panel — Xeflo</h2>
+<label>Assignment title</label><input id="aTitle" placeholder="Assignment title">
+<label>Instructions</label><textarea id="aDescription" placeholder="Assignment ki details aur instructions"></textarea>
+<label>Deadline (optional)</label><input id="aDeadline" type="date">
+<button id="addAssignmentBtn">Upload assignment</button>
+</div>
+<div class="card"><h2>All assignments</h2><div id="adminAssignments"></div></div>
+<div class="card"><h2>Student submissions</h2><div id="allSubmissions"></div></div>
+</section>
+</main>
+<footer>Assignment Work • Firebase connected web app</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, query, where, doc, setDoc, updateDoc, deleteDoc, serverTimestamp, orderBy } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDd1_C9cXF4LHX7GoTs5ZjFHU10NkCZEgc",
+  authDomain: "assignment-work-5d90d.firebaseapp.com",
+  projectId: "assignment-work-5d90d",
+  storageBucket: "assignment-work-5d90d.firebasestorage.app",
+  messagingSenderId: "125251673922",
+  appId: "1:125251673922:web:a69f2e460992fd8732f2db",
+  measurementId: "G-RGKBLDKVQ5"
+};
+const ADMIN_UID = "QbZRNVIzx4YoOV7HwgRTOp3r1aH3";
+const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+function msg(t){$("message").textContent=t;$("message").classList.add("show");window.scrollTo({top:0,behavior:"smooth"});}
+function cleanUser(){return $("username").value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,"");}
+function emailFor(u){return u+"@assignmentwork.app";}
+function show(el,on){$(el).classList.toggle("hidden",!on);}
+function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("loginBtn").onclick=async()=>{try{const u=cleanUser(),p=$("password").value;if(!u||!p)throw Error("Username aur password likhein.");await signInWithEmailAndPassword(auth,emailFor(u),p);}catch(e){msg(e.message)}};
+$("registerBtn").onclick=async()=>{try{const u=cleanUser(),p=$("password").value;if(!u||!p)throw Error("Username aur password likhein.");if(u==="xeflo")throw Error("Xeflo username sirf Admin ke liye reserved hai.");if(p.length<6)throw Error("Password kam az kam 6 characters ka hona chahiye.");const cred=await createUserWithEmailAndPassword(auth,emailFor(u),p);await setDoc(doc(db,"users",cred.user.uid),{uid:cred.user.uid,username:u,role:"user",createdAt:serverTimestamp()});}catch(e){msg(e.message)}};
+$("logoutBtn").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async user=>{
+ show("authArea",!user);show("logoutBtn",!!user);show("userArea",!!user && user.uid!==ADMIN_UID);show("adminArea",!!user && user.uid===ADMIN_UID);
+ if(!user)return;
+ if(user.uid===ADMIN_UID){await loadAdmin();}else{$("welcome").textContent="Welcome, "+(user.email?.split("@")[0]||"User");await loadUser(user);}
+});
+async function loadUser(user){
+ const a=await getDocs(query(collection(db,"assignments"),orderBy("createdAt","desc")));
+ $("assignments").innerHTML=a.empty?"Abhi koi assignment available nahi.":a.docs.map(d=>{const x=d.data();return `<div class="item"><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p><p class="muted">Deadline: ${esc(x.deadline||"Not set")}</p><label>Your answer / work link</label><textarea id="ans_${d.id}" placeholder="Apna jawab ya Google Drive link yahan paste karein"></textarea><button data-submit="${d.id}">Submit work</button></div>`}).join("");
+ document.querySelectorAll("[data-submit]").forEach(b=>b.onclick=async()=>{try{const val=$("ans_"+b.dataset.submit).value.trim();if(!val)throw Error("Pehle apna jawab ya work link likhein.");await addDoc(collection(db,"submissions"),{assignmentId:b.dataset.submit,userId:user.uid,username:user.email.split("@")[0],answer:val,status:"pending",createdAt:serverTimestamp()});msg("Submission bhej di gayi.");await loadUser(user);}catch(e){msg(e.message)}});
+ const s=await getDocs(query(collection(db,"submissions"),where("userId","==",user.uid)));
+ $("mySubmissions").innerHTML=s.empty?"Abhi koi submission nahi.":s.docs.map(d=>{const x=d.data();return `<div class="item"><b>${esc(x.username||"Your work")}</b><p>${esc(x.answer)}</p><span class="pill">${esc(x.status||"pending")}</span>${x.adminNote?`<p>${esc(x.adminNote)}</p>`:""}</div>`}).join("");
+}
+async function loadAdmin(){
+ const a=await getDocs(query(collection(db,"assignments"),orderBy("createdAt","desc")));
+ $("adminAssignments").innerHTML=a.empty?"No assignments yet.":a.docs.map(d=>{const x=d.data();return `<div class="item"><b>${esc(x.title)}</b><p>${esc(x.description)}</p><button class="danger" data-del-a="${d.id}">Delete</button></div>`}).join("");
+ document.querySelectorAll("[data-del-a]").forEach(b=>b.onclick=async()=>{if(confirm("Delete this assignment?")){await deleteDoc(doc(db,"assignments",b.dataset.delA));await loadAdmin();}});
+ const s=await getDocs(query(collection(db,"submissions"),orderBy("createdAt","desc")));
+ $("allSubmissions").innerHTML=s.empty?"No submissions yet.":s.docs.map(d=>{const x=d.data();return `<div class="item"><b>${esc(x.username||"Student")}</b><p>${esc(x.answer)}</p><span class="pill">${esc(x.status||"pending")}</span><label>Admin note (optional)</label><input id="note_${d.id}" placeholder="Feedback"><button data-review="${d.id}" data-status="approved">Approve</button><button class="danger" data-review="${d.id}" data-status="rejected">Reject</button></div>`}).join("");
+ document.querySelectorAll("[data-review]").forEach(b=>b.onclick=async()=>{await updateDoc(doc(db,"submissions",b.dataset.review),{status:b.dataset.status,adminNote:$("note_"+b.dataset.review).value});msg("Submission status updated.");await loadAdmin();});
+}
+$("addAssignmentBtn").onclick=async()=>{try{const title=$("aTitle").value.trim(),description=$("aDescription").value.trim(),deadline=$("aDeadline").value;if(!title||!description)throw Error("Title aur instructions likhein.");await addDoc(collection(db,"assignments"),{title,description,deadline,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});$("aTitle").value="";$("aDescription").value="";$("aDeadline").value="";msg("Assignment upload ho gaya.");await loadAdmin();}catch(e){msg(e.message)}};
+</script>
+</body></html>
